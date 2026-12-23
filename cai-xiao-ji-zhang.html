@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>采销记账</title>
+<style>
+  :root{
+    --bg:#edf1f0; --surface:#ffffff; --surface2:#f4f7f6;
+    --ink:#16201d; --muted:#64726d; --line:#d9e2de;
+    --teal:#0f766e; --teal-soft:#e0f2f0;
+    --buy:#b45309; --buy-soft:#fdf0e2;
+    --sell:#15803d; --sell-soft:#e4f4e8;
+    --danger:#c62828; --danger-soft:#fdecec;
+    --shadow:0 1px 3px rgba(20,40,35,.08),0 6px 18px rgba(20,40,35,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1513; --surface:#1a221f; --surface2:#212b27;
+      --ink:#e8efec; --muted:#9db0a8; --line:#2e3b36;
+      --teal:#2dd4bf; --teal-soft:#123b36;
+      --buy:#f0a35e; --buy-soft:#3a2a18;
+      --sell:#5fce84; --sell-soft:#17301f;
+      --danger:#ff8a80; --danger-soft:#3d1d1d;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{font-size:16px}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px 40px}
+
+  /* 页签 */
+  .tabs{
+    position:sticky;top:0;z-index:20;background:var(--bg);
+    padding:12px 0 10px;
+  }
+  .tabs-inner{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:4px;box-shadow:var(--shadow);
+  }
+  .tab{
+    min-height:46px;border:0;border-radius:10px;background:transparent;
+    font-size:1rem;font-weight:600;color:var(--muted);
+  }
+  .tab[aria-selected="true"]{background:var(--teal);color:#fff}
+  @media (prefers-color-scheme: dark){ .tab[aria-selected="true"]{color:#06231f} }
+
+  section[hidden]{display:none}
+  .card{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:16px;padding:18px 16px;box-shadow:var(--shadow);
+  }
+
+  /* 记一笔 */
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
+  .seg button{min-height:48px;border:0;border-radius:9px;background:transparent;font-size:1.05rem;font-weight:700;color:var(--muted)}
+  .seg button.on-buy{background:var(--buy);color:#fff}
+  .seg button.on-sell{background:var(--sell);color:#fff}
+  @media (prefers-color-scheme: dark){
+    .seg button.on-buy{color:#2b1804}.seg button.on-sell{color:#06280f}
+  }
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:.88rem;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .field input,.field textarea{
+    width:100%;min-height:50px;padding:10px 12px;
+    border:1.5px solid var(--line);border-radius:10px;background:var(--surface);
+    font-size:1.05rem;outline:none;
+  }
+  .field textarea{min-height:44px;resize:vertical}
+  .field input:focus,.field textarea:focus{border-color:var(--teal)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row-qty{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+  .hint{font-size:.8rem;color:var(--muted);margin-top:5px}
+  .amount-wrap{position:relative}
+  .amount-wrap .yen{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--muted)}
+  .amount-wrap input{padding-left:30px;font-size:1.3rem;font-weight:800}
+  .paid-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:4px}
+  .paid-seg button{min-height:46px;border:0;border-radius:9px;background:transparent;font-weight:700;color:var(--muted)}
+  .paid-seg button.on{background:var(--teal-soft);color:var(--teal);box-shadow:inset 0 0 0 1.5px var(--teal)}
+  .save-btn{
+    width:100%;min-height:56px;border:0;border-radius:13px;margin-top:6px;
+    background:var(--teal);color:#fff;font-size:1.12rem;font-weight:800;
+  }
+  @media (prefers-color-scheme: dark){ .save-btn{color:#06231f} }
+  .save-btn:active{opacity:.85}
+  .form-err{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--danger-soft);color:var(--danger);font-weight:600;font-size:.92rem}
+  .form-err.show{display:block}
+
+  /* 流水 */
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;color:var(--muted)}
+  .chip.on{border-color:var(--teal);background:var(--teal-soft);color:var(--teal)}
+  .search{width:100%;min-height:50px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:1rem;outline:none;margin-bottom:14px}
+  .search:focus{border-color:var(--teal)}
+  .rec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .rec-top{display:flex;align-items:center;gap:8px}
+  .badge{flex:none;font-size:.8rem;font-weight:800;padding:3px 9px;border-radius:999px}
+  .badge.buy{background:var(--buy-soft);color:var(--buy)}
+  .badge.sell{background:var(--sell-soft);color:var(--sell)}
+  .rec-name{font-weight:800;font-size:1.05rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec-amt{font-weight:800;font-size:1.1rem;flex:none}
+  .rec-amt.buy{color:var(--buy)} .rec-amt.sell{color:var(--sell)}
+  .rec-sub{color:var(--muted);font-size:.9rem;margin-top:6px;line-height:1.55;word-break:break-all}
+  .rec-actions{display:flex;gap:8px;margin-top:10px}
+  .pay-btn{flex:1;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface2);font-weight:700;color:var(--muted)}
+  .pay-btn.paid{border-color:var(--teal);background:var(--teal-soft);color:var(--teal)}
+  .pay-btn.unpaid{border-color:var(--danger);background:var(--danger-soft);color:var(--danger)}
+  .del-btn{flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:700;color:var(--danger)}
+  .more-btn{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;color:var(--teal);margin-top:4px}
+
+  /* 库存 */
+  .stock-row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .stock-main{flex:1;min-width:0}
+  .stock-name{font-weight:800;font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stock-sub{color:var(--muted);font-size:.88rem;margin-top:4px;line-height:1.5}
+  .stock-qty{flex:none;text-align:right;font-weight:800;font-size:1.25rem}
+  .stock-qty small{display:block;font-size:.78rem;color:var(--muted);font-weight:600;margin-top:2px}
+  .stock-qty.neg{color:var(--danger)}
+  .neg-warn{color:var(--danger);font-weight:700}
+
+  /* 概览 */
+  .ov-month{font-size:.95rem;color:var(--muted);font-weight:600;margin:2px 2px 12px}
+  .ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ov-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 14px;box-shadow:var(--shadow)}
+  .ov-label{font-size:.88rem;color:var(--muted);font-weight:700}
+  .ov-num{font-size:1.45rem;font-weight:800;margin-top:6px;word-break:break-all}
+  .ov-num.buy{color:var(--buy)} .ov-num.sell{color:var(--sell)}
+  .ov-num.neg{color:var(--danger)}
+  .ov-note{font-size:.78rem;color:var(--muted);margin-top:4px}
+  .backup{margin-top:22px}
+  .backup h2{font-size:1.02rem;margin:0 0 6px}
+  .backup p{color:var(--muted);font-size:.9rem;line-height:1.6;margin:0 0 14px}
+  .backup-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .backup-btns button,.backup-btns label{
+    min-height:50px;border-radius:12px;border:1.5px solid var(--teal);
+    background:var(--teal-soft);color:var(--teal);font-weight:800;
+    display:flex;align-items:center;justify-content:center;font-size:.98rem;cursor:pointer;text-align:center;padding:6px;
+  }
+  .backup-btns .plain{border-color:var(--line);background:var(--surface2);color:var(--ink)}
+  .backup-btns input[type=file]{display:none}
+
+  .empty{
+    text-align:center;color:var(--muted);line-height:1.8;
+    background:var(--surface);border:1.5px dashed var(--line);
+    border-radius:16px;padding:36px 20px;
+  }
+  .empty strong{display:block;color:var(--ink);font-size:1.08rem;margin-bottom:6px}
+  .empty button{margin-top:14px;min-height:48px;padding:0 26px;border:0;border-radius:12px;background:var(--teal);color:#fff;font-weight:800;font-size:1rem}
+  @media (prefers-color-scheme: dark){ .empty button{color:#06231f} }
+
+  /* 提示与弹窗 */
+  .toast{
+    position:fixed;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);z-index:50;max-width:92vw;
+    background:var(--ink);color:var(--bg);font-weight:700;
+    padding:13px 20px;border-radius:12px;opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .2s;text-align:center;line-height:1.5;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .modal-bg{
+    position:fixed;inset:0;z-index:60;background:rgba(10,18,15,.55);
+    display:none;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-bg.show{display:flex}
+  .modal{background:var(--surface);border-radius:16px;padding:22px 18px;max-width:400px;width:100%}
+  .modal h3{margin:0 0 10px;font-size:1.1rem}
+  .modal p{color:var(--muted);line-height:1.65;margin:0 0 18px;word-break:break-all}
+  .modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .modal-btns button{min-height:50px;border-radius:12px;font-weight:800;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink)}
+  .modal-btns .danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  .modal-btns .ok{background:var(--teal);border-color:var(--teal);color:#fff}
+  @media (prefers-color-scheme: dark){ .modal-btns .ok{color:#06231f} .modal-btns .danger{color:#2b0808} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="tabs" aria-label="采销记账">
+    <div class="tabs-inner" role="tablist">
+      <button class="tab" role="tab" data-tab="add" aria-selected="true">记一笔</button>
+      <button class="tab" role="tab" data-tab="list" aria-selected="false">流水</button>
+      <button class="tab" role="tab" data-tab="stock" aria-selected="false">库存</button>
+      <button class="tab" role="tab" data-tab="overview" aria-selected="false">概览</button>
+    </div>
+  </nav>
+
+  <!-- 记一笔 -->
+  <section id="panel-add">
+    <form class="card" id="add-form" novalidate>
+      <div class="seg" role="group" aria-label="采购还是销售">
+        <button type="button" id="type-buy" class="on-buy">采购</button>
+        <button type="button" id="type-sell">销售</button>
+      </div>
+
+      <div class="field">
+        <label for="f-date">日期</label>
+        <input type="date" id="f-date" />
+      </div>
+
+      <div class="field">
+        <label for="f-name">货品名</label>
+        <input type="text" id="f-name" list="name-list" placeholder="例如：变频器、塑料粒子" autocomplete="off" />
+        <datalist id="name-list"></datalist>
+      </div>
+
+      <div class="row-qty">
+        <div class="field">
+          <label for="f-qty">数量</label>
+          <input type="number" id="f-qty" inputmode="decimal" step="any" min="0" placeholder="0" />
+        </div>
+        <div class="field">
+          <label for="f-unit">单位</label>
+          <input type="text" id="f-unit" list="unit-list" placeholder="个" autocomplete="off" />
+          <datalist id="unit-list">
+            <option value="个"></option><option value="件"></option><option value="kg"></option>
+            <option value="吨"></option><option value="箱"></option><option value="台"></option>
+            <option value="套"></option><option value="袋"></option><option value="盒"></option>
+            <option value="米"></option><option value="升"></option>
+          </datalist>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="f-price">单价（元）</label>
+          <input type="number" id="f-price" inputmode="decimal" step="any" min="0" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="f-amount">金额（元）</label>
+          <div class="amount-wrap"><span class="yen">¥</span>
+            <input type="number" id="f-amount" inputmode="decimal" step="any" min="0" placeholder="0.00" />
+          </div>
+          <div class="hint">数量 × 单价自动算，也可以手改</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-party" id="party-label">供应商</label>
+        <input type="text" id="f-party" list="party-list" placeholder="向谁买（可不填）" autocomplete="off" />
+        <datalist id="party-list"></datalist>
+      </div>
+
+      <div class="field">
+        <label id="paid-label">付款情况</label>
+        <div class="paid-seg" role="group" aria-labelledby="paid-label">
+          <button type="button" id="paid-yes" class="on">已付</button>
+          <button type="button" id="paid-no">未付</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-note">备注</label>
+        <textarea id="f-note" rows="1" placeholder="可不填"></textarea>
+      </div>
+
+      <button type="submit" class="save-btn" id="save-btn">保存这笔采购</button>
+      <div class="form-err" id="form-err" role="alert"></div>
+    </form>
+  </section>
+
+  <!-- 流水 -->
+  <section id="panel-list" hidden>
+    <div class="filter-row" role="group" aria-label="筛选">
+      <button class="chip on" data-filter="all">全部</button>
+      <button class="chip" data-filter="buy">采购</button>
+      <button class="chip" data-filter="sell">销售</button>
+    </div>
+    <input type="search" class="search" id="search" placeholder="搜货品名或对方" aria-label="搜货品名或对方" />
+    <div id="list-box"></div>
+    <button class="more-btn" id="more-btn" hidden>加载更多</button>
+  </section>
+
+  <!-- 库存 -->
+  <section id="panel-stock" hidden>
+    <div id="stock-box"></div>
+  </section>
+
+  <!-- 概览 -->
+  <section id="panel-overview" hidden>
+    <div class="ov-month" id="ov-month"></div>
+    <div class="ov-grid" id="ov-grid"></div>
+
+    <div class="card backup">
+      <h2>数据备份</h2>
+      <p>账存在这台手机的浏览器里，刷新、关掉重开都不会丢。建议每周导出一次备份存好；清浏览器缓存或换手机前，先导出再导入恢复。</p>
+      <div class="backup-btns">
+        <button type="button" id="export-json">导出备份</button>
+        <button type="button" id="export-csv" class="plain">导出表格 CSV</button>
+        <label for="import-file">导入恢复</label>
+        <input type="file" id="import-file" accept=".json,application/json" />
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <p id="modal-text"></p>
+    <div class="modal-btns">
+      <button type="button" id="modal-cancel">取消</button>
+      <button type="button" id="modal-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "cai-xiao-ji-zhang-v1";
+  var PAGE = 50;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function money(n){
+    var v = Math.round((Number(n) || 0) * 100) / 100;
+    return "¥" + v.toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function num(n){
+    var v = Number(n) || 0;
+    return String(Math.round(v * 10000) / 10000);
+  }
+  function todayStr(){
+    var d = new Date();
+    function p(x){ return (x < 10 ? "0" : "") + x; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function uid(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  /* ---------- 数据 ---------- */
+  var records = [];
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) records = parsed.filter(validRecord);
+    }
+  } catch (e) { records = []; }
+
+  function validRecord(r){
+    return r && (r.type === "buy" || r.type === "sell") &&
+      typeof r.name === "string" && r.name.trim() !== "" &&
+      isFinite(Number(r.qty)) && isFinite(Number(r.amount));
+  }
+  function normalize(r){
+    return {
+      id: r.id || uid(),
+      type: r.type,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : todayStr(),
+      name: String(r.name).trim(),
+      qty: Number(r.qty) || 0,
+      unit: String(r.unit || "个").trim() || "个",
+      price: Number(r.price) || 0,
+      amount: Math.round((Number(r.amount) || 0) * 100) / 100,
+      party: String(r.party || "").trim(),
+      paid: r.paid !== false,
+      note: String(r.note || "").trim(),
+      created: Number(r.created) || Date.now()
+    };
+  }
+  records = records.map(normalize);
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(records)); }
+    catch (e) { toast("保存失败：浏览器存储空间不足，请先导出备份"); }
+  }
+  function sorted(){
+    return records.map(function(r, i){ return { r: r, i: i }; })
+      .sort(function(a, b){
+        if (a.r.date !== b.r.date) return a.r.date < b.r.date ? 1 : -1;
+        if (a.r.created !== b.r.created) return b.r.created - a.r.created;
+        return b.i - a.i;
+      })
+      .map(function(x){ return x.r; });
+  }
+
+  /* ---------- 提示 / 弹窗 ---------- */
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+  var modalCb = null;
+  function ask(title, text, okText, danger, cb){
+    $("modal-title").textContent = title;
+    $("modal-text").textContent = text;
+    var ok = $("modal-ok");
+    ok.textContent = okText;
+    ok.className = danger ? "danger" : "ok";
+    modalCb = cb;
+    $("modal-bg").classList.add("show");
+  }
+  $("modal-cancel").addEventListener("click", function(){
+    $("modal-bg").classList.remove("show"); modalCb = null;
+  });
+  $("modal-ok").addEventListener("click", function(){
+    $("modal-bg").classList.remove("show");
+    if (modalCb) { var cb = modalCb; modalCb = null; cb(); }
+  });
+
+  /* ---------- 页签 ---------- */
+  var tabs = document.querySelectorAll(".tab");
+  function showTab(name){
+    tabs.forEach(function(t){ t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"); });
+    ["add","list","stock","overview"].forEach(function(n){
+      $("panel-" + n).hidden = n !== name;
+    });
+    if (name === "list") renderList();
+    if (name === "stock") renderStock();
+    if (name === "overview") renderOverview();
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach(function(t){
+    t.addEventListener("click", function(){ showTab(t.dataset.tab); });
+  });
+
+  /* ---------- 记一笔 ---------- */
+  var curType = "buy", curPaid = true;
+  function setType(type){
+    curType = type;
+    $("type-buy").className = type === "buy" ? "on-buy" : "";
+    $("type-sell").className = type === "sell" ? "on-sell" : "";
+    $("party-label").textContent = type === "buy" ? "供应商" : "客户";
+    $("f-party").placeholder = type === "buy" ? "向谁买（可不填）" : "卖给谁（可不填）";
+    $("paid-label").textContent = type === "buy" ? "付款情况" : "收款情况";
+    $("paid-yes").textContent = type === "buy" ? "已付" : "已收";
+    $("paid-no").textContent = type === "buy" ? "未付" : "未收";
+    $("save-btn").textContent = type === "buy" ? "保存这笔采购" : "保存这笔销售";
+  }
+  function setPaid(paid){
+    curPaid = paid;
+    $("paid-yes").className = paid ? "on" : "";
+    $("paid-no").className = paid ? "" : "on";
+  }
+  $("type-buy").addEventListener("click", function(){
+    if (curType !== "buy") $("f-party").value = "";
+    setType("buy");
+  });
+  $("type-sell").addEventListener("click", function(){
+    if (curType !== "sell") $("f-party").value = "";
+    setType("sell");
+  });
+  $("paid-yes").addEventListener("click", function(){ setPaid(true); });
+  $("paid-no").addEventListener("click", function(){ setPaid(false); });
+
+  function autoAmount(){
+    var q = parseFloat($("f-qty").value), p = parseFloat($("f-price").value);
+    if (isFinite(q) && isFinite(p)) {
+      $("f-amount").value = (Math.round(q * p * 100) / 100).toFixed(2);
+    }
+  }
+  $("f-qty").addEventListener("input", autoAmount);
+  $("f-price").addEventListener("input", autoAmount);
+
+  function refreshSuggestions(){
+    var names = {}, parties = {};
+    records.forEach(function(r){
+      names[r.name] = true;
+      if (r.party) parties[r.party] = true;
+    });
+    $("name-list").innerHTML = Object.keys(names).map(function(n){
+      return '<option value="' + esc(n) + '"></option>';
+    }).join("");
+    $("party-list").innerHTML = Object.keys(parties).map(function(n){
+      return '<option value="' + esc(n) + '"></option>';
+    }).join("");
+  }
+
+  $("add-form").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var err = $("form-err");
+    function fail(msg){ err.textContent = msg; err.classList.add("show"); }
+    err.classList.remove("show");
+
+    var name = $("f-name").value.trim();
+    var qty = parseFloat($("f-qty").value);
+    var price = parseFloat($("f-price").value);
+    var amount = parseFloat($("f-amount").value);
+    if (!name) return fail("请填货品名");
+    if (!isFinite(qty) || qty <= 0) return fail("请填数量，要大于 0");
+    if (!isFinite(amount) && isFinite(price)) amount = qty * price;
+    if (!isFinite(amount) || amount < 0) return fail("请填单价或金额");
+    if (!isFinite(price)) price = qty ? amount / qty : 0;
+
+    var rec = normalize({
+      id: uid(), type: curType,
+      date: $("f-date").value || todayStr(),
+      name: name, qty: qty,
+      unit: $("f-unit").value.trim() || "个",
+      price: price, amount: amount,
+      party: $("f-party").value.trim(),
+      paid: curPaid,
+      note: $("f-note").value.trim(),
+      created: Date.now()
+    });
+    records.push(rec);
+    save();
+    refreshSuggestions();
+
+    /* 清空数量单价金额备注，保留货品/单位/对方方便连着记 */
+    $("f-qty").value = ""; $("f-price").value = "";
+    $("f-amount").value = ""; $("f-note").value = "";
+
+    toast("已保存：" + (rec.type === "buy" ? "采购" : "销售") + " " +
+      rec.name + " " + num(rec.qty) + rec.unit + "，" + money(rec.amount));
+  });
+
+  /* ---------- 流水 ---------- */
+  var filter = "all", shown = PAGE;
+  document.querySelectorAll(".chip").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      document.querySelectorAll(".chip").forEach(function(c){ c.classList.remove("on"); });
+      chip.classList.add("on");
+      filter = chip.dataset.filter;
+      shown = PAGE;
+      renderList();
+    });
+  });
+  $("search").addEventListener("input", function(){ shown = PAGE; renderList(); });
+  $("more-btn").addEventListener("click", function(){ shown += PAGE; renderList(); });
+
+  function emptyHtml(title, text){
+    return '<div class="empty"><strong>' + esc(title) + "</strong>" + esc(text) +
+      '<br><button type="button" data-goto-add>去记第一笔</button></div>';
+  }
+  document.addEventListener("click", function(ev){
+    if (ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-goto-add")) showTab("add");
+  });
+
+  function renderList(){
+    var box = $("list-box");
+    if (!records.length) {
+      box.innerHTML = emptyHtml("还没有账", "点「记一笔」，填货品、数量、单价，保存后账就出现在这里。");
+      $("more-btn").hidden = true;
+      return;
+    }
+    var kw = $("search").value.trim().toLowerCase();
+    var list = sorted().filter(function(r){
+      if (filter !== "all" && r.type !== filter) return false;
+      if (kw && r.name.toLowerCase().indexOf(kw) < 0 &&
+          r.party.toLowerCase().indexOf(kw) < 0) return false;
+      return true;
+    });
+    if (!list.length) {
+      box.innerHTML = '<div class="empty"><strong>没找到</strong>换个筛选或搜索词试试。</div>';
+      $("more-btn").hidden = true;
+      return;
+    }
+    box.innerHTML = list.slice(0, shown).map(function(r){
+      var isBuy = r.type === "buy";
+      var sub = [r.date,
+        num(r.qty) + r.unit + " × " + money(r.price),
+        r.party ? (isBuy ? "供应商：" : "客户：") + r.party : "",
+        r.note ? "备注：" + r.note : ""
+      ].filter(Boolean).join("　·　");
+      var payText = isBuy ? (r.paid ? "已付" : "未付") : (r.paid ? "已收" : "未收");
+      return '<div class="rec">' +
+        '<div class="rec-top">' +
+          '<span class="badge ' + r.type + '">' + (isBuy ? "采购" : "销售") + "</span>" +
+          '<span class="rec-name">' + esc(r.name) + "</span>" +
+          '<span class="rec-amt ' + r.type + '">' + money(r.amount) + "</span>" +
+        "</div>" +
+        '<div class="rec-sub">' + esc(sub) + "</div>" +
+        '<div class="rec-actions">' +
+          '<button type="button" class="pay-btn ' + (r.paid ? "paid" : "unpaid") + '" data-pay="' + esc(r.id) + '">' +
+            payText + "（点一下改）</button>" +
+          '<button type="button" class="del-btn" data-del="' + esc(r.id) + '">删除</button>' +
+        "</div></div>";
+    }).join("");
+    $("more-btn").hidden = list.length <= shown;
+    if (list.length > shown) $("more-btn").textContent = "加载更多（还剩 " + (list.length - shown) + " 条）";
+  }
+
+  $("list-box").addEventListener("click", function(ev){
+    var payId = ev.target.getAttribute && ev.target.getAttribute("data-pay");
+    var delId = ev.target.getAttribute && ev.target.getAttribute("data-del");
+    if (payId) {
+      var r = records.find(function(x){ return x.id === payId; });
+      if (r) {
+        r.paid = !r.paid;
+        save(); renderList();
+        toast(r.name + " 已改成" + (r.type === "buy"
+          ? (r.paid ? "已付" : "未付") : (r.paid ? "已收" : "未收")));
+      }
+    }
+    if (delId) {
+      var d = records.find(function(x){ return x.id === delId; });
+      if (!d) return;
+      ask("删除这条账？",
+        (d.type === "buy" ? "采购" : "销售") + " " + d.name + " " +
+        num(d.qty) + d.unit + "，" + money(d.amount) + "（" + d.date + "）。删了不能恢复。",
+        "确认删除", true, function(){
+          records = records.filter(function(x){ return x.id !== delId; });
+          save(); refreshSuggestions(); renderList();
+          toast("已删除");
+        });
+    }
+  });
+
+  /* ---------- 库存 ---------- */
+  function renderStock(){
+    var box = $("stock-box");
+    if (!records.length) {
+      box.innerHTML = emptyHtml("还没有库存", "记了采购和销售后，这里自动算每样货还剩多少。");
+      return;
+    }
+    var map = {};
+    sorted().forEach(function(r){
+      var k = r.name + "\u0000" + r.unit;
+      if (!map[k]) map[k] = { name: r.name, unit: r.unit, buy: 0, sell: 0, lastPrice: null, lastDate: "" };
+      if (r.type === "buy") {
+        map[k].buy += r.qty;
+        if (map[k].lastPrice === null) { map[k].lastPrice = r.price; map[k].lastDate = r.date; }
+      } else {
+        map[k].sell += r.qty;
+      }
+    });
+    var rows = Object.keys(map).map(function(k){ return map[k]; })
+      .sort(function(a,b){ return a.name.localeCompare(b.name, "zh-CN"); });
+    box.innerHTML = rows.map(function(s){
+      var stock = Math.round((s.buy - s.sell) * 10000) / 10000;
+      var neg = stock < 0;
+      var sub = "采购 " + num(s.buy) + s.unit + "　·　销售 " + num(s.sell) + s.unit +
+        (s.lastPrice !== null ? "　·　最近采购 " + money(s.lastPrice) + "/" + s.unit : "　·　没记过采购");
+      return '<div class="stock-row">' +
+        '<div class="stock-main"><div class="stock-name">' + esc(s.name) + "</div>" +
+        '<div class="stock-sub">' + esc(sub) +
+        (neg ? '<br><span class="neg-warn">库存为负，检查是不是漏记了采购</span>' : "") +
+        "</div></div>" +
+        '<div class="stock-qty' + (neg ? " neg" : "") + '">' + num(stock) +
+        "<small>库存（" + esc(s.unit) + "）</small></div></div>";
+    }).join("");
+  }
+
+  /* ---------- 概览 ---------- */
+  function renderOverview(){
+    var now = new Date();
+    var prefix = now.getFullYear() + "-" + (now.getMonth() + 1 < 10 ? "0" : "") + (now.getMonth() + 1);
+    $("ov-month").textContent = now.getFullYear() + " 年 " + (now.getMonth() + 1) + " 月";
+    var buy = 0, sell = 0, unpaidBuy = 0, unpaidSell = 0;
+    records.forEach(function(r){
+      if (r.date.slice(0, 7) === prefix) {
+        if (r.type === "buy") buy += r.amount; else sell += r.amount;
+      }
+      if (!r.paid) {
+        if (r.type === "buy") unpaidBuy += r.amount; else unpaidSell += r.amount;
+      }
+    });
+    var gross = sell - buy;
+    function card(label, value, cls, note){
+      return '<div class="ov-card"><div class="ov-label">' + label + "</div>" +
+        '<div class="ov-num ' + cls + '">' + money(value) + "</div>" +
+        (note ? '<div class="ov-note">' + note + "</div>" : "") + "</div>";
+    }
+    $("ov-grid").innerHTML =
+      card("本月采购总额", buy, "buy") +
+      card("本月销售总额", sell, "sell") +
+      card("本月毛利", gross, gross < 0 ? "neg" : "", "销售减采购，仅供参考") +
+      card("未付采购款", unpaidBuy, unpaidBuy > 0 ? "neg" : "", "累计还没付给供应商的") +
+      card("未收销售款", unpaidSell, unpaidSell > 0 ? "neg" : "", "累计还没收回来的");
+  }
+
+  /* ---------- 导出 / 导入 ---------- */
+  function download(filename, content, mime){
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+  $("export-json").addEventListener("click", function(){
+    if (!records.length) return toast("还没有账，没什么可导出的");
+    download("采销记账备份-" + todayStr() + ".json",
+      JSON.stringify({ app: "采销记账", exportedAt: new Date().toISOString(), records: records }, null, 2),
+      "application/json");
+    toast("备份已导出，存好这个文件");
+  });
+  $("export-csv").addEventListener("click", function(){
+    if (!records.length) return toast("还没有账，没什么可导出的");
+    function cell(v){
+      var s = String(v == null ? "" : v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    var lines = ["日期,类型,货品名,数量,单位,单价,金额,对方,已付/已收,备注"];
+    sorted().slice().reverse().forEach(function(r){
+      lines.push([r.date, r.type === "buy" ? "采购" : "销售", r.name, num(r.qty), r.unit,
+        r.price.toFixed(2), r.amount.toFixed(2), r.party,
+        r.paid ? (r.type === "buy" ? "已付" : "已收") : (r.type === "buy" ? "未付" : "未收"),
+        r.note].map(cell).join(","));
+    });
+    download("采销记账-" + todayStr() + ".csv", "\ufeff" + lines.join("\r\n"), "text/csv;charset=utf-8");
+    toast("表格已导出");
+  });
+  $("import-file").addEventListener("change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var list = null;
+      try {
+        var data = JSON.parse(String(reader.result));
+        list = Array.isArray(data) ? data : data.records;
+      } catch (e) { list = null; }
+      if (!Array.isArray(list)) return toast("这个文件读不了，请选之前导出的备份文件");
+      var clean = list.filter(validRecord).map(normalize);
+      if (!clean.length) return toast("备份文件里没有账");
+      ask("导入恢复？",
+        "备份里有 " + clean.length + " 条账。导入后会替换现在手机里的 " + records.length + " 条账，确定吗？",
+        "导入", false, function(){
+          records = clean;
+          save(); refreshSuggestions();
+          renderOverview();
+          toast("已恢复 " + clean.length + " 条账");
+        });
+    };
+    reader.onerror = function(){ toast("文件读取失败，再试一次"); };
+    reader.readAsText(file);
+  });
+
+  /* ---------- 初始化 ---------- */
+  $("f-date").value = todayStr();
+  $("f-unit").value = "个";
+  setType("buy");
+  setPaid(true);
+  refreshSuggestions();
+})();
+</script>
+</body>
+</html>
